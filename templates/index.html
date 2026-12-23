@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Resume Analyzer</title><link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;700&display=swap" rel="stylesheet"><style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:#080a1a radial-gradient(900px 500px at 80% -5%,#3b1d8a66,transparent) no-repeat;color:#eceaff;font:16px/1.6 'Sora',system-ui,sans-serif}
+nav,main,footer{max-width:960px;margin:auto;padding:20px}nav{display:flex;flex-wrap:wrap;gap:18px}nav strong{margin-right:auto}a{color:#c4b5fd;text-decoration:none}
+h1{font-size:clamp(2.2rem,7vw,4rem);line-height:1.08;max-width:14ch;margin:40px 0 12px}section{margin:56px 0}
+.cta{display:inline-block;padding:12px 20px;border-radius:10px;border:1px solid #7c6cff;margin:6px 8px 0 0}.fill,button{background:linear-gradient(100deg,#8b5cf6,#3b82f6);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}.grid div{border-top:2px solid #7c6cff;padding-top:8px}.grid b{display:block;font-size:1.2rem}
+.box{background:#ffffff0a;border:1px solid #ffffff1f;backdrop-filter:blur(12px);border-radius:20px;padding:24px}
+#drop{display:block;border:2px dashed #7c6cff;border-radius:14px;padding:36px;text-align:center;transition:.2s}#drop:hover{background:#8b5cf61a}#file{max-width:100%}
+select,button{font:inherit;padding:12px 18px;border-radius:10px;border:0;margin:10px 8px 0 0}button{cursor:pointer}button:disabled{opacity:.5}
+progress{width:100%;height:10px;accent-color:#8b5cf6}.tag{display:inline-block;padding:3px 12px;margin:3px;border-radius:20px;background:#22407a}.no{background:#66234a}
+#score{font-size:4.5rem;font-weight:700}#msg{color:#ffb4c6}pre{white-space:pre-wrap;font:inherit;opacity:.8}
+</style></head><body>
+<nav><strong>AI Resume Analyzer</strong> &nbsp; <a href="#work">Analyze</a><a href="#features">Features</a><a href="#about">About</a></nav>
+<main><h1>Build a Resume That Gets Noticed.</h1><p>Compare your resume with a target role and see what to improve.</p><a class="cta fill" href="#work">Analyze My Resume</a><a class="cta" href="#features">Explore Features</a><section><div class="grid"><div><b>12</b>job roles</div><div><b>100</b>point transparent score</div><div><b>0</b>resumes stored by the app</div></div></section>
+<section id="work" class="box"><label id="drop">Drop your PDF here or browse (max 4 MB)<br><input type="file" id="file" accept=".pdf"><br><span id="info"></span></label>
+<select id="role">{% for r in roles %}<option>{{r}}</option>{% endfor %}</select>
+<button id="go">Analyze resume</button><button id="clear">Remove file</button><p id="msg" role="status"></p></section>
+<section id="out" class="box" hidden></section>
+<section id="features"><h2>Features</h2><div class="grid"><div><b>Skill gaps</b>See matched, missing and extra skills.</div><div><b>Quality checks</b>Find missing sections and contact details.</div><div><b>PDF report</b>Download your results and suggestions.</div></div></section><section><h2>Why choose us</h2><div class="grid"><div><b>Explainable</b>Every point in the score is shown.</div><div><b>Private</b>No account needed.</div><div><b>Honest</b>We never suggest adding fake skills.</div></div></section><section id="about"><h2>How it works</h2><div class="grid"><div><b>1. Upload</b>Add a text-based PDF.</div><div><b>2. Choose</b>Pick your target role.</div><div><b>3. Review</b>Read results and download the report.</div></div><h2>About the project</h2><p>A second year B.Tech mini project that helps students and freshers tailor resumes to a job role.</p><p>Upload a PDF, choose a role, and get a rule-based score: skill match 50, skills used in projects 20, sections 15, project quality 15. Files are processed in memory and not saved. The score is indicative, not an official ATS result.</p>
+<p>Built with HTML, CSS, JavaScript, Flask, PyMuPDF and ReportLab. Future scope: OCR, job description matching, history.</p></section></main>
+<footer>Team 14: Dev Bhardwaj, Dev Pathak, Dhruvi Madaan</footer>
+<script>
+const $=id=>document.getElementById(id),file=$('file'),drop=$('drop');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const show=()=>{const f=file.files[0];$('info').textContent=f?`${f.name} (${(f.size/1024).toFixed(0)} KB)`:''};
+file.onchange=show;
+drop.ondragover=e=>e.preventDefault();
+drop.ondrop=e=>{e.preventDefault();file.files=e.dataTransfer.files;show()};
+$('clear').onclick=()=>{file.value='';show();$('out').hidden=true;$('msg').textContent=''};
+async function send(url){
+ const f=file.files[0];if(!f)throw Error('Choose a PDF first.');
+ if(f.size>4*1024*1024)throw Error('File is larger than 4 MB.');
+ const d=new FormData();d.append('resume',f);d.append('role',$('role').value);
+ const r=await fetch(url,{method:'POST',body:d});
+ if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Request failed.');return r}
+const tags=(a,c='')=>a.map(x=>`<span class="tag ${c}">${esc(x)}</span>`).join('')||'None';
+async function run(btn,fn){btn.disabled=true;$('msg').textContent='Working…';
+ try{await fn();$('msg').textContent='Done.'}catch(e){$('msg').textContent=e.message}btn.disabled=false}
+$('go').onclick=()=>run($('go'),async()=>{const x=await(await send('/analyze')).json();
+ $('out').innerHTML=`<h2>${esc(x.role)}</h2><div id="score">${x.score}/100</div><progress max="100" value="${x.score}"></progress>
+ ${x.breakdown.map(b=>`<p>${esc(b.name)}: ${b.points}/${b.max}<progress max="${b.max}" value="${b.points}"></progress></p>`).join('')}
+ <h3>Matched skills</h3>${tags(x.matched)}<h3>Missing skills</h3>${tags(x.missing,'no')}<h3>Additional skills</h3>${tags(x.additional)}
+ <h3>Resume checks</h3>${Object.entries(x.checks).map(([k,v])=>`<div>${v?'✅':'⚠️'} ${esc(k)}</div>`).join('')}
+ <h3>Contact found</h3>${Object.entries(x.contact).map(([k,v])=>`<div>${k}: ${esc(v)}</div>`).join('')}
+ <h3>Extracted sections</h3>${Object.entries(x.details).map(([k,v])=>`<b>${k}</b><pre>${esc(v)}</pre>`).join('')}<h3>Suggestions</h3><ul>${x.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><button id="pdf">Download report</button>`;
+ $('out').hidden=false;
+ $('pdf').onclick=()=>run($('pdf'),async()=>{const a=document.createElement('a');a.href=URL.createObjectURL(await(await send('/report')).blob());a.download='resume-report.pdf';a.click()})});
+</script></body></html>
